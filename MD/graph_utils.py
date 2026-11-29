@@ -160,6 +160,37 @@ def edge_to_lanes(netfile: Path | str = None) -> dict[str, tuple[str, ...]]:
     return result
 
 
+def lane_for_edge(edge_id: str, netfile: Path | str = None) -> str | None:
+    """
+    Regra ÚNICA para transformar um trecho (edge = vértice do grafo) na
+    faixa (lane) que recebe a estação: a primeira faixa do trecho, na ordem
+    do net.xml, que tem conexão de saída própria. Devolve None se nenhuma
+    faixa do trecho tiver saída. Usada por genetic, random e pseudorandom.
+    """
+    connected = lanes_with_outgoing_connection(netfile)
+    for lane_id in edge_to_lanes(netfile).get(edge_id, ()):
+        if lane_id in connected:
+            return lane_id
+    return None
+
+
+def candidate_edges(graph: nx.DiGraph, netfile: Path | str = None) -> tuple[str, ...]:
+    """
+    Trechos (vértices) que podem receber estação: pertencem a `graph`
+    (normalmente o componente gigante) e têm pelo menos uma faixa com
+    conexão de saída (lane_for_edge não é None).
+
+    Devolve uma tupla ORDENADA, para o sorteio com random.sample/choice
+    depender só da seed (a ordem de iteração de conjuntos de strings muda
+    a cada execução do Python).
+    """
+    return tuple(sorted(
+        edge for edge in edge_to_lanes(netfile)
+        if edge in graph and lane_for_edge(edge, netfile) is not None
+    ))
+
+
+
 @lru_cache(maxsize=1)
 def lane_lengths(netfile: Path | str = None) -> dict:
     """

@@ -30,6 +30,8 @@ NET_FILE = INPUT_DIR / "cologne.net.xml"
 TRIPS_FILE = INPUT_DIR / "cologne6to8.trips.xml"
 ELECTRIC_VEHICLE_TYPE_FILE = INPUT_DIR / "electric_vehicle.xml"
 MOST_VISITED_FILE = INPUT_DIR / "mostVisited.xml"
+TOP_VISITED_PER_REGION = 100
+MOST_VISITED_EDGES_FILE = INPUT_DIR / "mostVisitedEdges.xml"
 LANDMARK_DISTANCES_FILE = INPUT_DIR / "cologne_landmark_distances.txt"
 
 LANES_IN_EACH_QUADRANT_DIR = INPUT_DIR / "lanesInEachQuadrant"
@@ -49,11 +51,11 @@ def genetic_result_file(cs_amount: int, seed: int) -> Path:
 # ---------------------------------------------------------------------------
 # Grid do experimento
 # ---------------------------------------------------------------------------
-APPROACHES = ("random", "pseudorandom", "greedy", "greedyvoronoi", "genetic")
+APPROACHES = ("random", "pseudorandom", "greedy", "greedyvoronoi", "genetic", "geneticpure")
 
 MINUTES_RECHARGING = (10, 20, 40, 60)
 STATIONS_AMOUNTS = (9, 16, 25, 36, 49)
-PERCENTAGES = tuple(range(5, 31, 5))     # 5, 10, 15, 20, 25, 30
+PERCENTAGES = (5, 10, 15, 20, 25, 30)
 REPETITIONS = tuple(range(1, 6))         # 1..5
 
 # Seeds usadas nas rodadas pré-computadas do algoritmo genético (exhaustive
@@ -88,8 +90,14 @@ DEFAULT_MAX_VEHICLES_PER_CS = 6
 # SUMO) -- o retry automático de cli.py entra em ação normalmente a
 # partir daí. Não é sobre "SUMO estar lento"; é um limite de tempo de
 # execução, não de tempo simulado.
-DEFAULT_MAX_SIMULATION_HOURS = 30.0
-
+DEFAULT_MAX_SIMULATION_HOURS = 24.0
+TIME_TO_TELEPORT_S = 300
+USE_STUCK_MONITOR = False
+STUCK_CHECK_INTERVAL_S = 60
+STUCK_LIMIT_S = 300
+QUEUE_BEFORE_STATION = True
+PARKING_ZONE_HALF_M = 6.0
+QUEUE_GAP_M = 10.0
 # ---------------------------------------------------------------------------
 # Parâmetros de infraestrutura do SUMO -- antes espalhados como literais
 # mágicos ("20000.00", "100", "4", ...) repetidos em 5+ arquivos diferentes.

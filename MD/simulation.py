@@ -135,6 +135,66 @@ def decide_station(graph: nx.DiGraph, source: str, charging_stations: dict) -> d
     return {"path": best_path, "id": best_id}
 
 
+def nearest_station_table(graph: nx.DiGraph, charging_stations: dict) -> dict:
+    """
+    UM Dijkstra multi-fonte por simulação, partindo de todas as estações no
+    grafo invertido (mesmo cálculo da aptidão do AG). Para cada trecho v
+    do grafo, guarda:
+      dist[v]    -- distância (soma de 'length') de v até a estação mais próxima;
+      station[v] -- id dessa estação;
+      nxt[v]     -- próximo trecho no caminho de v até ela.
+    Relaxar a aresta u -> v no grafo invertido é usar a aresta v -> u do
+    grafo original, com o mesmo 'length' -- então dist[v] é exatamente a
+    distância que decide_station calcularia de v até a estação mais próxima.
+
+    OTIMIZAÇÃO (2026-11-18): antes, decide_station rodava um Dijkstra do
+    ponto de partida até CADA estação, para CADA elétrico (k x nº de
+    elétricos execuções antes da simulação começar); era o que dominava o
+    tempo de máquina (k=49 levava ~6x mais que k=9 com o mesmo tempo
+    simulado). Agora é uma execução por simulação. A estação escolhida é a
+    mesma, exceto em empate exato de distância (aí pode ser outra estação
+    à mesma distância).
+    """
+    import heapq
+
+    dist: dict = {}
+    station: dict = {}
+    nxt: dict = {}
+    heap = []
+    for order, (station_id, info) in enumerate(charging_stations.items()):
+        edge = info["edge"]
+        if edge not in graph or edge in station:
+            continue
+        dist[edge], station[edge], nxt[edge] = 0.0, station_id, None
+        heapq.heappush(heap, (0.0, order, edge))
+
+    done = set()
+    counter = len(charging_stations)
+    while heap:
+        d, _, u = heapq.heappop(heap)
+        if u in done:
+            continue
+        done.add(u)
+        for v in graph.predecessors(u):       # aresta v -> u no grafo original
+            nd = d + graph[v][u]["length"]
+            if nd < dist.get(v, float("inf")):
+                dist[v], station[v], nxt[v] = nd, station[u], u
+                counter += 1
+                heapq.heappush(heap, (nd, counter, v))
+    return {"dist": dist, "station": station, "nxt": nxt}
+
+
+def decide_station_from_table(table: dict, source: str) -> dict:
+    """Mesmo retorno de decide_station ({"path": [...], "id": ...}), lido
+    da tabela de nearest_station_table em vez de rodar k Dijkstras."""
+    if source not in table["station"]:
+        raise RuntimeError(f"Nenhuma estação alcançável a partir de '{source}'.")
+    path = [source]
+    while table["nxt"][path[-1]] is not None:
+        path.append(table["nxt"][path[-1]])
+    return {"path": path, "id": table["station"][source]}
+
+
 def reroute(graph: nx.DiGraph, source: str, target: str) -> list:
     """Caminho de `source` até `target` (por distância real, ver
     docstring de decide_station), sem o próprio `source` (já ocupado
@@ -146,16 +206,17 @@ def reroute(graph: nx.DiGraph, source: str, target: str) -> list:
 # ---------------------------------------------------------------------------
 # Injeção dos veículos elétricos via TraCI
 # ---------------------------------------------------------------------------
-def _inject_electric_vehicles(job: SimJob, graph: nx.DiGraph) -> None:
+def _inject_electric_vehicles(job: SimJob, graph: nx.DiGraph) -> dict:
     import traci  # import tardio -- ver docstring do módulo
-
+    ev_station_edge = {}
     charging_stations = read_charging_stations(job)
     if not charging_stations:
-        return  # cenário sem estações (cs_amount=0) -- nada a injetar
+        return ev_station_edge# cenário sem estações (cs_amount=0) -- nada a injetar
 
     for info in charging_stations.values():
         info["edge"] = traci.lane.getEdgeID(info["lane"])
 
+    table = nearest_station_table(graph, charging_stations)
     cars = read_sorted_cars(job)
     duration_s = job.minutes * 60.0  # float, não string -- versões recentes do
     # TraCI empacotam 'duration' diretamente como double (struct.pack "...d...");
@@ -167,7 +228,7 @@ def _inject_electric_vehicles(job: SimJob, graph: nx.DiGraph) -> None:
         destination = attrs["to"]
         depart = attrs["depart"]
 
-        decision = decide_station(graph, source, charging_stations)
+        decision = decide_station_from_table(table, source)
         first_path = decision["path"]
         stop_spot = decision["id"]
         charging_edge = first_path[-1]
@@ -186,8 +247,8 @@ def _inject_electric_vehicles(job: SimJob, graph: nx.DiGraph) -> None:
         # inclusive: parar numa parkingArea sem STOP_PARKING não faz
         # sentido fisicamente).
         traci.vehicle.setParkingAreaStop(car_id, stop_spot, duration=duration_s, flags=1)
-
-
+        ev_station_edge[car_id] = charging_edge
+    return ev_station_edge
 # ---------------------------------------------------------------------------
 # Execução completa de um job
 # ---------------------------------------------------------------------------
@@ -203,7 +264,10 @@ def _ensure_traci_importable() -> None:
 
 
 def _write_report(job: SimJob, start: datetime.datetime,
-                   end: datetime.datetime, error: str | None) -> None:
+                   end: datetime.datetime, error: str | None,
+                   extra_lines: list | None = None) -> None:
+    """Grava o relatório de texto da simulação. `extra_lines` são linhas
+    opcionais acrescentadas ao final."""
     lines = [
         f"PORCENTAGEM DE VEÍCULOS: {job.percentage}",
         f"NÚMERO DE ESTAÇÕES DE RECARGA: {job.cs_amount}",
@@ -230,9 +294,9 @@ def _write_report(job: SimJob, start: datetime.datetime,
             f"data: {end.strftime('%d/%m/%Y')}",
             f"erro: {error}",
         ]
+    lines += list(extra_lines or [])
     job.report_file.parent.mkdir(parents=True, exist_ok=True)
     job.report_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
 
 def run_simulation(job: SimJob, graph: nx.DiGraph = None, sumo_command: str = "sumo",
                     max_hours: float | None = None) -> None:
@@ -289,6 +353,11 @@ def run_simulation(job: SimJob, graph: nx.DiGraph = None, sumo_command: str = "s
         "-c", str(job.cfg_file),
         "--log", str(job.log_file),
         "--tripinfo-output", str(job.tripinfo_output_file),
+        # Uma linha por parada (início, fim, parkingArea): separa a recarga
+        # (parada na parkingArea) de outras paradas. Lido por
+        # metricas_por_grupo.py.
+        "--stop-output", str(job.tripinfo_output_file.with_name(
+            job.tripinfo_output_file.name.replace("simulation", "stops"))),
         # FIX: --battery-output removido. Esse arquivo não é lido por
         # NENHUMA parte do pipeline (verify_recharge.py usa o tripinfo,
         # não o battery-output) -- e, no requisito real deste projeto, a
@@ -309,17 +378,19 @@ def run_simulation(job: SimJob, graph: nx.DiGraph = None, sumo_command: str = "s
     try:
         traci.start(sumo_cmd, port=job.port)
         started = True
+
         _inject_electric_vehicles(job, graph)
+
+        # Simulação 100% do SUMO: o Python só avança os passos. Nenhum
+        # veículo é movido, removido ou parado depois da injeção; travamentos
+        # são resolvidos pelo teletransporte nativo (config.TIME_TO_TELEPORT_S).
         loop_start = time.monotonic()
         while traci.simulation.getMinExpectedNumber() > 0:
-            elapsed = time.monotonic() - loop_start
-            if elapsed > max_seconds:
+            if time.monotonic() - loop_start > max_seconds:
                 raise TimeoutError(
-                    f"Simulação excedeu {max_hours}h sem terminar (rodou "
-                    f"{elapsed / 3600:.1f}h) -- provavelmente um veículo "
-                    f"genuinamente preso (ver log do job), não lentidão "
-                    f"normal. Abortando pra permitir retry/investigação em "
-                    f"vez de rodar indefinidamente."
+                    f"Simulação excedeu {max_hours}h de relógio sem terminar. "
+                    f"Abortando pra permitir retry/investigação em vez de "
+                    f"rodar indefinidamente."
                 )
             traci.simulationStep()
     except Exception as exc:  # inclui traci.exceptions.FatalTraCIError e o TimeoutError acima
