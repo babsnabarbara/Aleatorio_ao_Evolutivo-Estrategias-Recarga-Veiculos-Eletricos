@@ -70,7 +70,6 @@ def integro(pasta, rep):
     return "" if n == VEICULOS else f"{n} tripinfo (esperado {VEICULOS})"
 
 
-# % de recarga completa, do metricas_por_grupo.csv
 recarga = {}
 if os.path.exists("metricas_por_grupo.csv"):
     for r in csv.DictReader(open("metricas_por_grupo.csv", encoding="utf-8")):
@@ -116,7 +115,6 @@ with open("checagem_grade.csv", "w", newline="", encoding="utf-8") as fh:
     w.writeheader()
     w.writerows(linhas)
 
-# ----------------------------------------------------------------- resumo
 print("\n=== 1. Situação das simulações (esperado: 500 por abordagem) ===")
 print(f"{'abordagem':14s} {'ok':>5s} {'falhou':>7s} {'sem rel.':>9s} {'impasse':>8s} {'arq.ruins':>10s}")
 for ap in ABORDAGENS:
