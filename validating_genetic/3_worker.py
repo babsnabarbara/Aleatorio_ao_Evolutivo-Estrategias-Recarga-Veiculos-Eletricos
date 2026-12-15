@@ -35,11 +35,6 @@ from genetic_algorithm import (
 
 os.makedirs("resultados", exist_ok=True)
 
-# Seed usada em todas as tarefas do grid de hiperparâmetros: mantê-la fixa
-# isola o efeito dos hiperparâmetros (mesma condição inicial pra todo mundo).
-# Se depois você quiser rodar as combinações vencedoras com múltiplas seeds
-# pra checar robustez, isso é uma etapa separada, sobre um conjunto bem
-# menor de combinações (as finalistas), não o grid inteiro.
 SEED_PADRAO = 42
 
 
