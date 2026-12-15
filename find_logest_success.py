@@ -30,7 +30,7 @@ _DATA_RE = re.compile(r"data:\s*(\d{2}/\d{2}/\d{4})")
 def parse_report(path: Path):
     text = path.read_text(encoding="utf-8", errors="replace")
     if "FIM DA SIMULAÇÃO" not in text:
-        return None  # falhou ou incompleto -- não conta como referência de sucesso
+        return None
 
     blocks = text.split("INÍCIO DA SIMULAÇÃO")
     if len(blocks) < 2:
@@ -56,8 +56,6 @@ def parse_report(path: Path):
 
     duration_s = (end - start).total_seconds()
     if duration_s < 0:
-        # simulação cruzou meia-noite e o relatório só guarda hora, não
-        # data de mudança -- soma 24h como aproximação razoável
         duration_s += 24 * 3600
 
     return duration_s
@@ -76,7 +74,7 @@ def main():
         else sorted(d.name for d in OUTPUT_DIR.iterdir() if d.is_dir())
     )
 
-    results = []  # (duration_s, path)
+    results = []
     n_reports = 0
     n_failed_or_unparsed = 0
 
