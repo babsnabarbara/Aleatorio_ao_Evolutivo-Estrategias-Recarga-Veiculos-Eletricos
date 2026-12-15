@@ -114,7 +114,7 @@ class TripSeedRegistry(_JsonSeedRegistry):
 def _seed_global_rngs(seed: int) -> None:
     random.seed(seed)
     try:
-        import numpy as np  # usado por greedy_voronoi_strategy (Voronoi)
+        import numpy as np
         np.random.seed(seed % (2**32 - 1))
     except ImportError:
         pass
