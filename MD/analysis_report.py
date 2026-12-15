@@ -49,12 +49,9 @@ EMERGENCY_RE = re.compile(r"Emergency Stops:\s*(\d+)")
 STATS_BLOCK_RE = re.compile(r"Statistics \(avg\):(.*?)(?:\nAStarRouter|\Z)", re.DOTALL)
 
 COLUMNS = [
-    # identificação
     "approach", "minutes", "cs_amount", "percentage", "repetition",
-    # Statistics (avg) -- primeiro, é a métrica principal de comparação
     "stat_route_length", "stat_duration", "stat_waiting_time",
     "stat_time_loss", "stat_depart_delay",
-    # resto, por último
     "sim_ended_time", "reason", "perf_duration_s", "real_time_factor", "ups",
     "vehicles_inserted", "vehicles_running", "vehicles_waiting",
     "teleports_total", "teleports_collisions", "teleports_jam",
@@ -74,11 +71,11 @@ def parse_log(text: str) -> dict | None:
     resumo final completo (job que falhou/ainda está rodando)."""
     sim_ended = _num(SIM_ENDED_RE, text)
     if sim_ended is None:
-        return None  # sem "Simulation ended at time:" -- não terminou
+        return None
 
     perf_match = PERF_DURATION_RE.search(text)
     if perf_match is None:
-        return None  # sem bloco de Performance -- resumo incompleto
+        return None
     raw_value, unit = float(perf_match.group(1)), perf_match.group(2)
     perf_duration_s = raw_value / 1000.0 if unit == "ms" else raw_value
 
