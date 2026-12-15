@@ -36,7 +36,7 @@ TCC_ROOT = Path(__file__).resolve().parent
 SOURCE_DIR = TCC_ROOT / "output"
 DEST_DIR = TCC_ROOT / "output_short"
 
-TAIL_BYTES = 500_000  # 500KB de folga -- o resumo real tem só uns KB
+TAIL_BYTES = 500_000
 SUMMARY_MARKER = "Simulation ended at time:"
 
 
