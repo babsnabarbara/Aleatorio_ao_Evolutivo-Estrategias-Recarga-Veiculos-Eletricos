@@ -23,19 +23,16 @@ import config
 @dataclass
 class SimJob:
     approach: str
-    minutes: int              # timeOfRecharge
+    minutes: int
     cs_amount: int
     percentage: int
-    repetition: int           # fileToBeRun (1..5)
+    repetition: int
     vehicles: int
     max_vehicles_per_cs: int
-    seed: int                 # decidido uma vez via SeedRegistry, fixo depois
-    trip_seed: int | None = None  # seed do sorteio de trips (TripSeedRegistry) --
-                                    # opcional só para manifestos antigos sem o campo
-    port: int | None = None   # porta TraCI -- atribuída na hora de rodar,
-                               # não na geração (ver runner)
+    seed: int
+    trip_seed: int | None = None
+    port: int | None = None
 
-    # -- paths derivados, sempre a partir de config.py, nunca hardcoded ----
     @property
     def folder(self) -> Path:
         return config.experiment_folder(
@@ -54,7 +51,6 @@ class SimJob:
     def reports_dir(self) -> Path:
         return config.reports_dir(self.folder)
 
-    # arquivos individuais desta repetição, no padrão que já existe hoje
     @property
     def selected_lanes_file(self) -> Path:
         return self.selected_lanes_dir / f"{self.repetition}chargingstations.xml"
@@ -94,7 +90,6 @@ class SimJob:
               f"{self.vehicles}vehicles-{self.max_vehicles_per_cs}maxPerCS"
         )
 
-    # -- manifesto -----------------------------------------------------
     @property
     def manifest_id(self) -> str:
         return (
