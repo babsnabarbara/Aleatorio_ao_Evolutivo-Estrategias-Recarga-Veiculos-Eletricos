@@ -36,9 +36,6 @@ def _pretty_write(root: ET.Element, path: Path) -> None:
     tmp_path.replace(path)
 
 
-# ---------------------------------------------------------------------------
-# Seleção de estações (selectedLanes/Nchargingstations.xml)
-# ---------------------------------------------------------------------------
 def write_selected_lanes_file(job: SimJob, lanes: Iterable[str]) -> None:
     """
     Grava a escolha de estações desta repetição. Formato preservado do
@@ -76,9 +73,6 @@ def read_selected_lanes_file(path: Path) -> set[str]:
     return lanes
 
 
-# ---------------------------------------------------------------------------
-# Sorteio de trips por percentual
-# ---------------------------------------------------------------------------
 def _strip_vtype_lines(lines: list) -> list:
     """
     Remove blocos <vType>...</vType> (ou <vType .../> auto-fechado) das
@@ -104,7 +98,7 @@ def _strip_vtype_lines(lines: list) -> list:
             continue
         if stripped.startswith("<vType"):
             if stripped.endswith("/>"):
-                continue  # auto-fechado, uma linha só -- já removido
+                continue
             skipping = True
             continue
         result.append(line)
@@ -150,9 +144,6 @@ def sample_trips(job: SimJob) -> None:
     tmp_remaining.replace(job.trips_file)
 
 
-# ---------------------------------------------------------------------------
-# cologneN.sumo.cfg
-# ---------------------------------------------------------------------------
 def write_cfg_file(job: SimJob, routing_threads: int | None = None) -> None:
     """
     Gera o .sumo.cfg desta repetição. Antes escrito à mão linha por linha
@@ -175,13 +166,6 @@ def write_cfg_file(job: SimJob, routing_threads: int | None = None) -> None:
     input_el = ET.SubElement(root, "input")
     ET.SubElement(input_el, "net-file").set("value", str(config.NET_FILE))
     ET.SubElement(input_el, "route-files").set("value", job.trips_file.name)
-    # O .add.xml (estações) sozinho aqui NÃO carrega o vType "soulEV65" --
-    # sem isso, traci.vehicle.add(..., typeID="soulEV65", ...) usa um tipo
-    # padrão silenciosamente, com atributos diferentes do esperado.
-    # electric_vehicle.xml continua sendo carregado por isso -- só não tem
-    # mais device.battery no vType (recarga foi removida do projeto, ver
-    # write_add_file), então "soulEV65" hoje é só um nome legado do tipo de
-    # veículo, sem nada elétrico de fato nele.
     ET.SubElement(input_el, "additional-files").set(
         "value", f"{job.add_file.name},{config.ELECTRIC_VEHICLE_TYPE_FILE}"
     )
@@ -211,9 +195,6 @@ def write_cfg_file(job: SimJob, routing_threads: int | None = None) -> None:
     _pretty_write(root, job.cfg_file)
 
 
-# ---------------------------------------------------------------------------
-# cologneN.add.xml
-# ---------------------------------------------------------------------------
 def write_add_file(job: SimJob, lanes: Iterable[str] | None = None) -> None:
     """
     Gera o .add.xml com <parkingArea> desta repetição -- só isso, sem
@@ -270,7 +251,6 @@ def write_add_file(job: SimJob, lanes: Iterable[str] | None = None) -> None:
         pa.set("roadsideCapacity", "0")
         pa.set("onRoad", "false")
         pa.set("friendlyPos", "true")
-        # zona das vagas no meio da faixa (ver config.PARKING_ZONE_HALF_M)
         comprimento = lengths.get(lane_id, 0.0)
         meio = comprimento / 2.0
         if meio - config.PARKING_ZONE_HALF_M - config.QUEUE_GAP_M >= 5.0:
@@ -288,11 +268,6 @@ def write_add_file(job: SimJob, lanes: Iterable[str] | None = None) -> None:
     _pretty_write(root, job.add_file)
 
 
-# ---------------------------------------------------------------------------
-# vType (electric_vehicle.xml) -- lido estaticamente, sem depender de uma
-# simulação TraCI viva (a fase de geração roda antes de qualquer SUMO
-# iniciar).
-# ---------------------------------------------------------------------------
 def vehicle_length(type_id: str = "soulEV65") -> float:
     tree = ET.parse(config.ELECTRIC_VEHICLE_TYPE_FILE)
     root = tree.getroot()
