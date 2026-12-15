@@ -17,11 +17,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-# ---------------------------------------------------------------------------
-# Paths
-# ---------------------------------------------------------------------------
-MD_ROOT = Path(__file__).resolve().parent           # .../TCC/MD
-TCC_ROOT = MD_ROOT.parent                             # .../TCC
+MD_ROOT = Path(__file__).resolve().parent
+TCC_ROOT = MD_ROOT.parent
 
 INPUT_DIR = TCC_ROOT / "input"
 OUTPUT_DIR = TCC_ROOT / "output"
@@ -48,48 +45,18 @@ def genetic_result_file(cs_amount: int, seed: int) -> Path:
         / f"resultado_final_k{cs_amount}_seed{seed}.json"
     )
 
-# ---------------------------------------------------------------------------
-# Grid do experimento
-# ---------------------------------------------------------------------------
 APPROACHES = ("random", "pseudorandom", "greedy", "greedyvoronoi", "genetic", "geneticpure")
 
 MINUTES_RECHARGING = (10, 20, 40, 60)
 STATIONS_AMOUNTS = (9, 16, 25, 36, 49)
 PERCENTAGES = (5, 10, 15, 20, 25, 30)
-REPETITIONS = tuple(range(1, 6))         # 1..5
+REPETITIONS = tuple(range(1, 6))
 
-# Seeds usadas nas rodadas pré-computadas do algoritmo genético (exhaustive
-# GA, rodado fora deste pipeline). A ordem aqui define o mapeamento
-# repetition -> seed: repetition 1 usa GENETIC_SEEDS[0] (42), repetition 2
-# usa GENETIC_SEEDS[1] (123), e assim por diante -- só pra ter as mesmas 5
-# "repetições" que os outros approaches usam, mesmo não sendo geradas por
-# este código.
 GENETIC_SEEDS = (42, 123, 555, 777, 2024)
 
-# Parâmetros que hoje são fixos no seu grid mas continuam configuráveis
 DEFAULT_VEHICLES = 8000
-# Não é "quantos plugues tem o posto" -- é uma checagem espacial (ver
-# station_strategies/pseudorandom_strategy.py): a lane escolhida precisa
-# caber esse número de comprimentos de veículo. 6 representa um hub de
-# recarga pública de porte médio urbano; ajuste conforme a densidade de
-# rede que você está modelando (rede esparsa de hubs grandes -> valor
-# maior; rede densa de pontos pequenos de bairro -> valor menor).
 DEFAULT_MAX_VEHICLES_PER_CS = 6
 
-# FIX: timeout de segurança por simulação. Achado real (ver investigação
-# de set/2026): um job pode ficar preso INDEFINIDAMENTE -- não é lentidão,
-# é um veículo genuinamente incapaz de se mover (mensagem repetida no log
-# "performs emergency stop ... because there is no connection to the next
-# edge", todo segundo simulado, para sempre), o que mantém
-# traci.simulation.getMinExpectedNumber() > 0 pra sempre e o loop de
-# run_simulation nunca termina sozinho. Antes disso só era detectado
-# manualmente (via `ps`/`top`, processo `sumo` com dias de tempo de CPU
-# acumulado) e resolvido com `kill -9`. Esse limite faz o próprio
-# run_simulation desistir sozinho, levantando uma exceção comum (capturada
-# pelo mesmo fluxo de erro que já existe para qualquer outro crash do
-# SUMO) -- o retry automático de cli.py entra em ação normalmente a
-# partir daí. Não é sobre "SUMO estar lento"; é um limite de tempo de
-# execução, não de tempo simulado.
 DEFAULT_MAX_SIMULATION_HOURS = 24.0
 TIME_TO_TELEPORT_S = 300
 USE_STUCK_MONITOR = False
@@ -98,31 +65,11 @@ STUCK_LIMIT_S = 300
 QUEUE_BEFORE_STATION = True
 PARKING_ZONE_HALF_M = 6.0
 QUEUE_GAP_M = 10.0
-# ---------------------------------------------------------------------------
-# Parâmetros de infraestrutura do SUMO -- antes espalhados como literais
-# mágicos ("20000.00", "100", "4", ...) repetidos em 5+ arquivos diferentes.
-#
-# CHARGING_POWER_W / CHARGE_DELAY_S / CHARGE_IN_TRANSIT foram removidos --
-# eram usados só para escrever o <chargingStation> no .add.xml, e esse
-# elemento foi tirado do projeto (ver io_utils.write_add_file): o objetivo
-# nunca dependeu da recarga em si acontecer, só do veículo ficar parado o
-# tempo certo (garantido via STOP_PARKING, não via chargingStation).
-# ---------------------------------------------------------------------------
 
-# Threads internas de rerouting por simulação SUMO (astar). Isso importa
-# para o multiprocessing: se N simulações rodam em paralelo, cada uma usando
-# ROUTING_THREADS threads, o total de threads competindo pelos cores é
-# N * ROUTING_THREADS -- ajuste um em função do outro (ver conversa sobre
-# os servidores de 48 CPUs).
 ROUTING_THREADS = 4
 
-SIM_BEGIN_TIME_S = 21600  # 6h -- início da janela 6h-8h do cenário
+SIM_BEGIN_TIME_S = 21600
 
-# ---------------------------------------------------------------------------
-# Layout de pastas de output — preserva EXATAMENTE a estrutura existente,
-# só adiciona o nível de "Nmin" que antes causava sobrescrita silenciosa
-# entre execuções com timeOfRecharge diferente.
-# ---------------------------------------------------------------------------
 
 
 def experiment_folder(approach: str, minutes: int, percentage: int, cs_amount: int) -> Path:
