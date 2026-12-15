@@ -57,8 +57,6 @@ def main():
         return
 
     root = ET.parse(stations_file).getroot()
-    # formato escrito por io_utils.write_selected_lanes_file_to:
-    # <cs><lane>lane_id</lane>...</cs>
     lanes = [el.text.strip() for el in root.findall(".//lane") if el.text and el.text.strip()]
 
     lengths = graph_utils.lane_lengths()
@@ -75,7 +73,7 @@ def main():
         pct_of_max = (100 * entered / max_visits) if max_visits else 0
         rows.append((lane, length, cap, entered, pct_of_max))
 
-    rows.sort(key=lambda r: r[3], reverse=True)  # mais visitada primeiro
+    rows.sort(key=lambda r: r[3], reverse=True)
 
     print(f"{len(lanes)} estações -- {args.approach} rep{args.repetition} cs{args.cs_amount}\n")
     print(f"{'lane':<20}{'comprimento(m)':<16}{'cabe_veic':<12}{'vezes_visitada':<16}{'%_da_mais_visitada_do_mapa':<10}")
