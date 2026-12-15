@@ -82,12 +82,10 @@ def ler_tripinfo(arquivo: Path, paradas: dict | None = None) -> dict[str, dict[s
         v["duration_sem_parada"] = v["duration"] - v["stop_time"]
         if paradas is not None:
             recarga, fila = paradas.get(t.get("id"), (0.0, 0.0))
-        else:  # simulações antigas, sem stop-output: tudo conta como recarga
+        else:
             recarga, fila = v["stop_time"], 0.0
         v["recarga_s"] = recarga
         v["espera_fila_s"] = fila
-        # waitingTime do SUMO não conta tempo em paradas; a espera na fila
-        # agora é uma parada (stuck_monitor), então soma as duas
         v["espera_total_s"] = v["waiting_time"] + fila
         v["duration_sem_recarga"] = v["duration"] - recarga
         dados[t.get("id")] = v
@@ -194,7 +192,6 @@ def main() -> None:
         w.writeheader()
         w.writerows(linhas)
 
-    # ---------------- resumo ----------------
     principais = ["espera_total_s", "time_loss", "duration_sem_recarga", "route_length"]
 
     def bloco(chave, titulo):
