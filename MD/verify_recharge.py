@@ -84,9 +84,9 @@ def verify_approach(approach: str, minutes: int, cs_amount: int, percentage: int
     tripinfos = _read_tripinfo(job)
     required_stop_s = minutes * 60
 
-    missing: list = []          # sorteado, mas nunca terminou a viagem (sem tripinfo)
-    too_short: list = []        # terminou, mas stopTime < esperado
-    forced_removed: list = []   # vaporized != "" -- removido à força pelo SUMO
+    missing: list = []
+    too_short: list = []
+    forced_removed: list = []
 
     for trip_id in selected_ids:
         info = tripinfos.get(trip_id)
