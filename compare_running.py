@@ -69,10 +69,6 @@ def find_running_jobs(approach: str) -> list[dict]:
             "rep": int(m.group("rep")),
         })
 
-    # Dedup por (minutes,pct,cs,rep) -- cada job real só deveria ter UM
-    # processo sumo, mas por segurança (ex.: alguma linha repetida do
-    # próprio `ps`) mantemos só uma entrada por combinação, com o maior
-    # elapsed_s visto.
     dedup: dict[tuple[int, int, int, int], dict] = {}
     for j in jobs:
         key = (j["minutes"], j["pct"], j["cs"], j["rep"])
