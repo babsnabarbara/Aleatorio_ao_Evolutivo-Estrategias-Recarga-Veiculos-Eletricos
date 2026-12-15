@@ -84,7 +84,7 @@ def _lane_for_edge(edge_id: str, connected_lanes: frozenset,
     for verdade (ex. net.xml trocado sem re-executar o GA).
     """
     candidates = lanes_by_edge.get(edge_id, ())
-    lane_id = graph_utils.lane_for_edge(edge_id)  # regra única (graph_utils)
+    lane_id = graph_utils.lane_for_edge(edge_id)
     if lane_id is not None:
         return lane_id
     raise ValueError(
