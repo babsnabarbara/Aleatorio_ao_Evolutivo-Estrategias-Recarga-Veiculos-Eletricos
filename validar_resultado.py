@@ -11,7 +11,7 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 
-ESPERADO = 8001  # veículos por simulação (elétricos + não elétricos)
+ESPERADO = 8001
 
 relatorios = [r for r in glob.glob("output/*/*min/*/reports/REPORT-*")
               if not r.endswith(".impasse.txt")]
