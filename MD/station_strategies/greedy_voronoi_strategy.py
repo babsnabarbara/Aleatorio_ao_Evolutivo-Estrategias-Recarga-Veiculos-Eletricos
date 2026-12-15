@@ -139,7 +139,7 @@ def _plot_voronoi_manual(ax, vor: Voronoi) -> None:
     ax.plot(vor.points[:, 0], vor.points[:, 1], "o", markersize=4, color="tab:blue")
     for ridge in vor.ridge_vertices:
         if -1 in ridge:
-            continue  # aresta infinita -- não desenhável sem extrapolar, pula
+            continue
         p1 = vor.vertices[ridge[0]]
         p2 = vor.vertices[ridge[1]]
         ax.plot([p1[0], p2[0]], [p1[1], p2[1]], "k--", linewidth=0.8)
