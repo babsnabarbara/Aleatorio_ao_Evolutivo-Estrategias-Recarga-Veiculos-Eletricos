@@ -53,8 +53,6 @@ def main():
         print("Nenhum resultado concluído para exportar.")
         return
 
-    # Monta CSV: id, k, hiperparâmetros, tempo real, e o conteúdo de
-    # 'resultado' (achatado, assumindo que tem pelo menos 'fitness')
     campos_params = list(concluidas[0]["params"].keys())
     campos_resultado = sorted({
         k for t in concluidas for k in (t["resultado"] or {}).keys()
@@ -77,7 +75,6 @@ def main():
 
     print(f"\nArquivo salvo: {args.saida}")
 
-    # Melhor resultado por k, se 'fitness' existir
     if "fitness" in campos_resultado:
         print("\nMelhor fitness encontrado por k:")
         melhores = {}
