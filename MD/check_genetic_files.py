@@ -40,7 +40,6 @@ def main() -> None:
 
     print(f"FALTAM {len(faltando)} arquivo(s):\n")
 
-    # agrupa por cs_amount, pra ficar fácil ver quais pastas precisam de trabalho
     por_cs: dict[int, list[int]] = {}
     for cs_amount, seed in faltando:
         por_cs.setdefault(cs_amount, []).append(seed)
