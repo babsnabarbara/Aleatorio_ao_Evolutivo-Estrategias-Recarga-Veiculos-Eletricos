@@ -30,8 +30,6 @@ def find_log_files(approach: str) -> list[Path]:
     approach_dir = config.OUTPUT_DIR / approach
     if not approach_dir.exists():
         return []
-    # nome do arquivo: log<repetition><percentage>percentage<cs>cs.xml
-    # (não confundir com cli.log, que é o log da aplicação, não do SUMO)
     return sorted(approach_dir.glob("**/log*cs.xml"))
 
 
