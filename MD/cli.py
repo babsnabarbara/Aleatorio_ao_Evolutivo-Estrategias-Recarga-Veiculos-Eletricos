@@ -91,20 +91,8 @@ def _auto_workers(total_jobs: int) -> int:
     ROUTING_THREADS.
     """
     ESTIMATED_RAM_PER_JOB_GB = 2.0
-    TARGET_UTILIZATION = 0.95  # usa até 95% de CPU/RAM disponíveis (~5% de folga)
+    TARGET_UTILIZATION = 0.95
 
-    # --- CPU -----------------------------------------------------------
-    # FIX: CPUs LÓGICAS, não físicas. A tentativa anterior de usar núcleos
-    # físicos (psutil.cpu_count(logical=False)) partiu do pressuposto de
-    # que threads de SMT/hyperthreading não ajudam workloads como este --
-    # mas na prática (ver `top` real: 13 workers a ~100% cada resultando
-    # em só 40,6% de %Cpu(s) agregado) a máquina tem 2x mais CPUs lógicas
-    # que núcleos físicos reportados, e cada processo SUMO ocupa
-    # predominantemente 1 CPU lógica (a maior parte do tempo de simulação
-    # é single-threaded; o rerouting multi-thread só ocorre em rajadas
-    # periódicas) -- 13/32 lógicas bate exatamente com os 40,6% vistos,
-    # confirmando que o teto estava contando só metade da capacidade real.
-    # Usar CPUs lógicas aproveita esse SMT em vez de descartá-lo.
     try:
         import psutil
         cpu_count = psutil.cpu_count(logical=True) or os.cpu_count() or 1
@@ -112,12 +100,8 @@ def _auto_workers(total_jobs: int) -> int:
         cpu_count = os.cpu_count() or 1
 
     cpu_budget = max(1, int(cpu_count * TARGET_UTILIZATION))
-    cpu_based = max(1, cpu_budget - 2)  # reserva 2 CPUs de folga pro SO
+    cpu_based = max(1, cpu_budget - 2)
 
-    # --- RAM -------------------------------------------------------------
-    # psutil primeiro (funciona em Linux/Windows/macOS); /proc/meminfo como
-    # fallback só-Linux; se nenhum dos dois estiver disponível, RAM não
-    # limita o resultado (só CPU decide).
     available_gb: float | None = None
     try:
         import psutil
@@ -132,10 +116,10 @@ def _auto_workers(total_jobs: int) -> int:
             available_kb = int(meminfo["MemAvailable"].split()[0])
             available_gb = available_kb / (1024 * 1024)
         except (FileNotFoundError, KeyError, ValueError):
-            pass  # RAM não medível nesta máquina -- só CPU decide
+            pass
 
     if available_gb is None:
-        ram_based = cpu_based  # não limita além do que a CPU já limita
+        ram_based = cpu_based
     else:
         usable_gb = available_gb * TARGET_UTILIZATION
         ram_based = max(1, int(usable_gb / ESTIMATED_RAM_PER_JOB_GB))
@@ -181,9 +165,6 @@ def _setup_logging(approach: str) -> None:
     )
 
 
-# ---------------------------------------------------------------------------
-# Fase 1 -- geração
-# ---------------------------------------------------------------------------
 def _station_seed_key(approach: str, cs_amount: int) -> int | None:
     """Todos os approaches com seed (random, pseudorandom, greedyvoronoi)
     sorteiam de forma independente por cs_amount agora -- então a chave
@@ -204,10 +185,6 @@ def generate_combo(approach: str, minutes: int, cs_amount: int, percentage: int,
     jobs = []
     for repetition in config.REPETITIONS:
         cs_key = _station_seed_key(approach, cs_amount)
-        # get_or_create só busca/cria o VALOR da seed, sem reaplicar no RNG --
-        # o reseed de verdade só acontece logo abaixo, e só se for preciso
-        # gerar algo. Isso evita reaplicar (e, pior, sobrescrever o manifesto
-        # com um valor errado) quando o job já foi gerado antes.
         station_seed = station_reg.get_or_create(repetition, cs_key)
         trip_seed = trip_reg.get_or_create(percentage, repetition)
 
@@ -220,11 +197,11 @@ def generate_combo(approach: str, minutes: int, cs_amount: int, percentage: int,
         job.ensure_dirs()
 
         if not job.is_generated():
-            stations = strategy(job, graph)  # reseeda a RNG de estação internamente
+            stations = strategy(job, graph)
             io_utils.write_selected_lanes_file(job, stations)
             io_utils.write_add_file(job, stations)
 
-            trip_reg.apply(percentage, repetition)  # reseeda a RNG de trips agora
+            trip_reg.apply(percentage, repetition)
             io_utils.sample_trips(job)
 
             io_utils.write_cfg_file(job, routing_threads=routing_threads)
@@ -237,9 +214,6 @@ def generate_combo(approach: str, minutes: int, cs_amount: int, percentage: int,
     return jobs
 
 
-# ---------------------------------------------------------------------------
-# Fase 2 -- execução (multiprocessing)
-# ---------------------------------------------------------------------------
 _worker_graph = None
 
 
@@ -265,7 +239,7 @@ def _run_job_in_worker(manifest_path_str: str, sumo_command: str,
         simulation.run_simulation(job, graph=_worker_graph, sumo_command=sumo_command,
                                    max_hours=max_sim_hours)
         return job.manifest_id, None
-    except Exception as exc:  # noqa: BLE001 -- queremos capturar qualquer falha do SUMO
+    except Exception as exc:
         return job.manifest_id, f"{type(exc).__name__}: {exc}"
 
 
@@ -313,9 +287,6 @@ def _is_successfully_completed(job: SimJob) -> bool:
     return "FIM DA SIMULAÇÃO" in content
 
 
-# ---------------------------------------------------------------------------
-# Modo batch -- grid inteiro
-# ---------------------------------------------------------------------------
 def batch(approach: str, workers: int | None, vehicles: int, max_vehicles_per_cs: int,
           sumo_command: str, routing_threads: int | None,
           minutes_list=None, cs_list=None, percentages_list=None,
@@ -326,10 +297,6 @@ def batch(approach: str, workers: int | None, vehicles: int, max_vehicles_per_cs
     percentage_values = percentages_list or config.PERCENTAGES
     repetition_values = repetitions_list or config.REPETITIONS
 
-    # generate_combo/run_combo usam config.REPETITIONS internamente (fixo,
-    # não recebem por parâmetro) -- pra permitir encolher também as
-    # repetições num teste local, sobrescrevemos temporariamente aqui e
-    # devolvemos ao valor original no final, mesmo se der erro no meio.
     original_repetitions = config.REPETITIONS
     config.REPETITIONS = tuple(repetition_values)
 
@@ -345,15 +312,6 @@ def batch(approach: str, workers: int | None, vehicles: int, max_vehicles_per_cs
         )
 
     try:
-        # Geração continua sequencial (rápida -- só escreve arquivo, não
-        # roda SUMO), mas agora TODOS os jobs do grid inteiro são
-        # acumulados numa lista só, em vez de rodados combinação por
-        # combinação. Isso é o que permite os processos ficarem ocupados
-        # o tempo todo: assim que um job termina, o pool já pega o
-        # próximo disponível (de QUALQUER combinação), em vez de esperar
-        # os 5 jobs da combinação atual terminarem antes de começar a
-        # próxima -- é isso que deixava a CPU ociosa em servidores com
-        # muito mais que 5 núcleos livres.
         all_jobs: list[SimJob] = []
         for minutes in minutes_values:
             for cs_amount in cs_values:
@@ -366,12 +324,6 @@ def batch(approach: str, workers: int | None, vehicles: int, max_vehicles_per_cs
 
         jobs_by_manifest_id = {job.manifest_id: job for job in all_jobs}
 
-        # FIX: reexecutar `batch` não deve repetir jobs que já têm REPORT
-        # de sucesso -- antes disso, rodar `batch` de novo sempre refazia
-        # o grid inteiro (inclusive jobs concluídos há dias), caro demais
-        # pra usar como forma de "só terminar o que falta" depois de matar
-        # um processo travado manualmente. --force-rerun-all restaura o
-        # comportamento antigo (roda tudo, mesmo já concluído).
         if force_rerun_all:
             pending_jobs = all_jobs
         else:
@@ -397,14 +349,6 @@ def batch(approach: str, workers: int | None, vehicles: int, max_vehicles_per_cs
             all_failed = run_combo(pending_jobs, workers=resolved_workers, sumo_command=sumo_command,
                                     max_sim_hours=max_sim_hours)
 
-        # FIX: retry automático com paralelismo reduzido -- alguns crashes
-        # (ex: "malloc_consolidate" do SUMO sob concorrência excessiva) não
-        # são reproduzíveis de forma confiável; mesmo calculando workers
-        # com folga, pode sobrar algum job travado por azar de timing. Em
-        # vez de só reportar "precisa reexecutar" e esperar você rodar de
-        # novo na mão, tenta de novo sozinho, algumas vezes, reduzindo o
-        # paralelismo a cada tentativa -- só os jobs que falharam, não o
-        # grid inteiro.
         MAX_RETRIES = 3
         retry_workers = resolved_workers
         attempt = 1
@@ -434,9 +378,6 @@ def batch(approach: str, workers: int | None, vehicles: int, max_vehicles_per_cs
         log.error(f"  precisa reexecutar: {manifest_id}")
 
 
-# ---------------------------------------------------------------------------
-# Modo run -- um job só (manual/recovery)
-# ---------------------------------------------------------------------------
 def run_single(args: argparse.Namespace) -> None:
     if args.from_manifest:
         job = SimJob.from_manifest(Path(args.from_manifest))
@@ -477,9 +418,6 @@ def run_single(args: argparse.Namespace) -> None:
     log.info(f"OK: {job.manifest_id}")
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Pipeline de simulação de estações de recarga")
     sub = parser.add_subparsers(dest="mode", required=True)
