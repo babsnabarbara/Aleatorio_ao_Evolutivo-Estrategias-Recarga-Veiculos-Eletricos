@@ -34,38 +34,24 @@ def criar_elemento_quadrant(root, quadrant, lanes):
 
 
 def dividir_em_quadrants(conv_boundary, num_quadrants, lanes):
-    # Dividindo as coordenadas da convBoundary
     x_min, y_min, x_max, y_max = map(float, conv_boundary.split(","))
 
-    # Calculando o tamanho do quadrant
     quadrant_raiz = int(math.sqrt(num_quadrants))
     tamanho_quadrant_x = (x_max - x_min) / quadrant_raiz
     tamanho_quadrant_y = (y_max - y_min) / quadrant_raiz
 
-    # Inicialize a estrutura para armazenar os quadrants e suas lanes associadas
     quadrants = {(i, j): [] for i in range(quadrant_raiz) for j in range(quadrant_raiz)}
 
-    # Preenchendo os quadrants com as lanes correspondentes
     for lane in lanes:
-        # FIX: antes, "coords" vinha de um parsing quebrado em parse_xml
-        # (split(",") na string inteira misturava o Y de um ponto com o X
-        # do ponto seguinte -- ver histórico/comentário em parse_xml).
-        # Agora "coords" já chega como lista de tuplas (x, y) corretas.
         for x, y in lane["coords"]:
             quadrant_x = int((x - x_min) / tamanho_quadrant_x)
             quadrant_y = int((y - y_min) / tamanho_quadrant_y)
 
-            # esses condicionais não tem nada a ver com evitar arredondamento, é
-            # simplesmente porque o cologne disponibilizou o arquivo onde as
-            # coordenadas de algumas lanes ultrapassam a delimitação da
-            # convBoundary descrita no próprio arquivo, então caso ultrapasse um
-            # pouco o último quadrant, a lane vai ser inclusa nele
             if quadrant_x == quadrant_raiz:
                 quadrant_x = quadrant_raiz - 1
             if quadrant_y == quadrant_raiz:
                 quadrant_y = quadrant_raiz - 1
 
-            # Verificar se a lane_id já existe no quadrant, se não, adicionar
             if lane["lane_id"] not in quadrants[(quadrant_x, quadrant_y)]:
                 quadrants[(quadrant_x, quadrant_y)].append(lane["lane_id"])
 
@@ -75,30 +61,14 @@ def dividir_em_quadrants(conv_boundary, num_quadrants, lanes):
 def parse_xml(xml_content):
     root = ET.fromstring(xml_content)
 
-    # Obtendo as informações da convBoundary
     conv_boundary = root.find(".//location").attrib["convBoundary"]
 
-    # Obtendo a lista de edges com suas respectivas lanes
     edges = root.findall(".//edge[@type]")
     lanes = []
     for edge in edges:
         for lane in edge.findall("./lane"):
             lane_id = f"{lane.attrib['id']}"
 
-            # FIX: antes fazia lane.attrib["shape"].split(",") -- separava
-            # por VÍRGULA a string inteira ("x1,y1 x2,y2 x3,y3"), o que
-            # embaralha o Y de um ponto com o X do ponto seguinte (ex:
-            # "x1", "y1 x2", "y2 x3", "y3" -- nada disso é um par x,y
-            # correto). O formato real do SUMO é pontos separados por
-            # ESPAÇO, com x,y de cada ponto separados por vírgula DENTRO
-            # do par -- então o parsing certo é separar por espaço
-            # primeiro, e só depois por vírgula em cada par. Esse bug já
-            # existia no código original (achado ao investigar por que a
-            # visualização de disposição de estações mostrava quadrantes
-            # com várias estações e outros vazios, mesmo pseudorandom e
-            # greedy escolhendo exatamente 1 candidato por quadrante --
-            # a atribuição de lane a quadrante nunca foi geograficamente
-            # coerente).
             coords = []
             for pair in lane.attrib["shape"].split(" "):
                 if not pair.strip():
