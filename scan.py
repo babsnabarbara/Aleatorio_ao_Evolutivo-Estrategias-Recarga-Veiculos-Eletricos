@@ -28,7 +28,6 @@ OUTPUT_DIR = Path("output")
 
 
 def find_combo_dirs(approach_dir: Path):
-    # output/<approach>/<minutes>min/<percentage>percentage<cs>cs/
     for minutes_dir in sorted(approach_dir.glob("*min")):
         if not minutes_dir.is_dir():
             continue
@@ -62,7 +61,7 @@ def capacities_in_addfile(addfile: Path):
     try:
         root = ET.parse(addfile).getroot()
     except ET.ParseError:
-        return None  # arquivo truncado/corrompido (job pode estar sendo escrito agora)
+        return None
     for pa in root.findall(".//parkingArea"):
         cap = pa.get("roadsideCapacity")
         if cap is not None:
@@ -86,9 +85,7 @@ def main():
                     if d.is_dir() and any(d.glob("*min")))
     )
 
-    # summary[approach][status] = list of min-capacity values (um por job)
     summary = defaultdict(lambda: defaultdict(list))
-    # flagged: jobs com alguma estação abaixo do threshold
     flagged = []
     n_jobs_total = 0
     n_addfiles_unreadable = 0
