@@ -32,7 +32,7 @@ from pathlib import Path
 TCC_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(TCC_ROOT / "MD"))
 
-import config  # noqa: E402
+import config
 
 
 def _load_approach_csvs(approach: str, override_dir: Path | None) -> list[dict]:
@@ -87,7 +87,6 @@ def main() -> None:
               "andamento avançar mais, ou confirme que os parâmetros batem.")
         return
 
-    # --- comparação pareada, só nas combinações que existem nos dois ---
     dur_a, dur_b = [], []
     vitorias_a = vitorias_b = empates = 0
     for key in common_keys:
@@ -116,7 +115,6 @@ def main() -> None:
     if empates:
         print(f"  empates: {empates}")
 
-    # --- quebra por minutes, se houver combinações suficientes em cada ---
     minutes_presentes = sorted({k[0] for k in common_keys}, key=int)
     if len(minutes_presentes) > 1:
         print(f"\n=== quebra por minutes ===")
@@ -128,10 +126,6 @@ def main() -> None:
             print(f"  {minutes}min ({len(keys_desse_minutes)} combinações): "
                   f"{args.a}={ma:.2f}min  {args.b}={mb:.2f}min")
 
-    # --- quebra por cs_amount -- o artigo original mostrou que a vantagem
-    # do pseudo-random sobre o random não é uniforme: mais forte em
-    # cs pequeno, encolhe (e até inverte) em cs grande (36, 49). Essa
-    # quebra ajuda a ver se o pipeline atual reproduz esse mesmo padrão. ---
     cs_presentes = sorted({k[1] for k in common_keys}, key=int)
     if len(cs_presentes) > 1:
         print(f"\n=== quebra por cs_amount ===")
