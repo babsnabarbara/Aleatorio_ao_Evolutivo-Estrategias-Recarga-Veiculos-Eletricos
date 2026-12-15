@@ -19,9 +19,6 @@ Roda uma vez. Gera 'tarefas_completas.json'.
 import itertools
 import json
 
-# ---------------------------------------------------------------------------
-# Espaço de hiperparâmetros do AG
-# ---------------------------------------------------------------------------
 CROSSOVER_RATE_OPTS = [0.7, 0.8, 0.9]
 MUTATION_RATE_OPTS = [0.08, 0.12, 0.18]
 POPULATION_SIZE_OPTS = [200, 300, 500]
@@ -30,7 +27,7 @@ TOURNAMENT_SIZE_OPTS = [5, 7, 10]
 NUM_GENERATIONS_OPTS = [150, 250, 350]
 
 K = 25
-TEMPO_MEDIO_K25_SEGUNDOS = 6482  # âncora: sua média real medida para k=25
+TEMPO_MEDIO_K25_SEGUNDOS = 6482
 
 
 def gerar_combinacoes_hiperparametros():
@@ -44,7 +41,6 @@ def main():
     combinacoes = gerar_combinacoes_hiperparametros()
     print(f"{len(combinacoes)} combinações de hiperparâmetros geradas para k={K}.")
 
-    # "custo relativo" de cada combinação = population_size * num_generations
     custos = [p * g for (_, _, p, _, _, g) in combinacoes]
     custo_medio = sum(custos) / len(custos)
 
