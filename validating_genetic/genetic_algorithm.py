@@ -61,9 +61,6 @@ def configure_logging_for_run(log_file):
     log.addHandler(file_handler)
 
 
-# ---------------------------------------------------------------------------
-# Construção do grafo (chamada UMA VEZ pelo worker, não por tarefa)
-# ---------------------------------------------------------------------------
 def generate_graph(netfile):
     with open(netfile) as f:
         data = f.read()
@@ -115,9 +112,6 @@ def montar_grafo_base(netfile):
     return reversed_graph, candidate_nodes, total_nodes
 
 
-# ---------------------------------------------------------------------------
-# Fitness
-# ---------------------------------------------------------------------------
 def fitness_function(reversed_graph, total_nodes, stations):
     dist = nx.multi_source_dijkstra_path_length(
         reversed_graph, stations, weight="length"
@@ -365,10 +359,6 @@ def local_search(executor, stations, candidate_nodes, run_tag, checkpoint_file,
     return stations, best_fitness
 
 
-# ---------------------------------------------------------------------------
-# Ponto de entrada usado pelo grid search: roda UMA combinação de
-# hiperparâmetros, reaproveitando grafo e executor já montados.
-# ---------------------------------------------------------------------------
 def rodar_combinacao(executor, candidate_nodes, num_stations, params, seed, run_tag,
                       log_dir="logs", checkpoint_dir="checkpoints",
                       usar_local_search=False, local_search_max_no_improve=2):
@@ -432,8 +422,6 @@ def rodar_combinacao(executor, candidate_nodes, num_stations, params, seed, run_
     log.info("=" * 70)
     _flush_log()
 
-    # Remove o checkpoint do AG ao final (o de local_search já se
-    # autolimpa dentro de local_search() quando termina).
     if os.path.exists(ga_checkpoint_file):
         os.remove(ga_checkpoint_file)
 
@@ -450,10 +438,6 @@ def rodar_combinacao(executor, candidate_nodes, num_stations, params, seed, run_
     }
 
 
-# ---------------------------------------------------------------------------
-# Uso standalone (fora do grid search): mantém a possibilidade de rodar
-# uma única combinação/k/seed isolada, como antes.
-# ---------------------------------------------------------------------------
 DEFAULT_PARAMS = {
     "crossover_rate": 0.8,
     "mutation_rate": 0.12,
