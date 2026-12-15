@@ -267,8 +267,8 @@ def parking_space_positions(shape: tuple[tuple[float, float], ...], n: int,
     x2, y2 = shape[-1]
     dx, dy = x2 - x1, y2 - y1
     lane_len = math.hypot(dx, dy) or 1.0
-    dir_x, dir_y = dx / lane_len, dy / lane_len   # vetor unitário ao longo da lane
-    perp_x, perp_y = -dir_y, dir_x                # vetor unitário perpendicular
+    dir_x, dir_y = dx / lane_len, dy / lane_len
+    perp_x, perp_y = -dir_y, dir_x
 
     mid_x = (x1 + x2) / 2.0
     mid_y = (y1 + y2) / 2.0
