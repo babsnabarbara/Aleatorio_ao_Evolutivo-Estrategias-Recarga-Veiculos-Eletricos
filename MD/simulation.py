@@ -39,9 +39,6 @@ _ATTR_RE = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Leitura de arquivos já gerados (fase de geração já deve ter rodado)
-# ---------------------------------------------------------------------------
 def read_charging_stations(job: SimJob) -> dict:
     """Lê o .add.xml do job e devolve {station_id: {'lane': lane_id}}.
 
@@ -87,9 +84,6 @@ def read_sorted_cars(job: SimJob) -> dict:
     return trips
 
 
-# ---------------------------------------------------------------------------
-# Decisão de estação + roteamento
-# ---------------------------------------------------------------------------
 def decide_station(graph: nx.DiGraph, source: str, charging_stations: dict) -> dict:
     """
     Escolhe, entre as estações disponíveis (já com 'edge' resolvido -- ver
@@ -175,7 +169,7 @@ def nearest_station_table(graph: nx.DiGraph, charging_stations: dict) -> dict:
         if u in done:
             continue
         done.add(u)
-        for v in graph.predecessors(u):       # aresta v -> u no grafo original
+        for v in graph.predecessors(u):
             nd = d + graph[v][u]["length"]
             if nd < dist.get(v, float("inf")):
                 dist[v], station[v], nxt[v] = nd, station[u], u
@@ -203,25 +197,19 @@ def reroute(graph: nx.DiGraph, source: str, target: str) -> list:
     return route[1:] if route else route
 
 
-# ---------------------------------------------------------------------------
-# Injeção dos veículos elétricos via TraCI
-# ---------------------------------------------------------------------------
 def _inject_electric_vehicles(job: SimJob, graph: nx.DiGraph) -> dict:
-    import traci  # import tardio -- ver docstring do módulo
+    import traci
     ev_station_edge = {}
     charging_stations = read_charging_stations(job)
     if not charging_stations:
-        return ev_station_edge# cenário sem estações (cs_amount=0) -- nada a injetar
+        return ev_station_edge
 
     for info in charging_stations.values():
         info["edge"] = traci.lane.getEdgeID(info["lane"])
 
     table = nearest_station_table(graph, charging_stations)
     cars = read_sorted_cars(job)
-    duration_s = job.minutes * 60.0  # float, não string -- versões recentes do
-    # TraCI empacotam 'duration' diretamente como double (struct.pack "...d...");
-    # passar string aqui (como o main.py original fazia) quebra com
-    # "struct.error: required argument is not a float" nessas versões.
+    duration_s = job.minutes * 60.0
 
     for car_id, attrs in cars.items():
         source = attrs["from"]
@@ -237,21 +225,9 @@ def _inject_electric_vehicles(job: SimJob, graph: nx.DiGraph) -> dict:
 
         traci.route.add(car_id, whole_route)
         traci.vehicle.add(car_id, typeID="soulEV65", depart=depart, routeID=car_id)
-        # setParkingAreaStop (não setChargingStationStop) -- a parkingArea
-        # (mesmo id, mesma lane, ver io_utils.write_add_file) é quem impõe
-        # o limite real de capacidade via roadsideCapacity. Se a
-        # parkingArea já estiver cheia quando esse veículo chegar, o
-        # próprio SUMO faz ele esperar na via (fila), sem código nosso.
-        # STOP_PARKING (flags=1): continua igual -- o carro sai da via de
-        # verdade pra ocupar a vaga (não é opcional pra parkingArea,
-        # inclusive: parar numa parkingArea sem STOP_PARKING não faz
-        # sentido fisicamente).
         traci.vehicle.setParkingAreaStop(car_id, stop_spot, duration=duration_s, flags=1)
         ev_station_edge[car_id] = charging_edge
     return ev_station_edge
-# ---------------------------------------------------------------------------
-# Execução completa de um job
-# ---------------------------------------------------------------------------
 def _ensure_traci_importable() -> None:
     if "SUMO_HOME" not in os.environ:
         raise RuntimeError(
@@ -271,9 +247,6 @@ def _write_report(job: SimJob, start: datetime.datetime,
     lines = [
         f"PORCENTAGEM DE VEÍCULOS: {job.percentage}",
         f"NÚMERO DE ESTAÇÕES DE RECARGA: {job.cs_amount}",
-        # FIX: no relatório original esse dado só existia no NOME do
-        # arquivo (REPORT-Nfile-Ttime-...), nunca no conteúdo -- não dava
-        # pra saber o tempo de recarga sem parsear o próprio filename.
         f"TEMPO DE RECARGA (min): {job.minutes}",
         f"SIMULAÇÃO (repetição): {job.repetition}",
         f"SEED: {job.seed}",
@@ -353,21 +326,8 @@ def run_simulation(job: SimJob, graph: nx.DiGraph = None, sumo_command: str = "s
         "-c", str(job.cfg_file),
         "--log", str(job.log_file),
         "--tripinfo-output", str(job.tripinfo_output_file),
-        # Uma linha por parada (início, fim, parkingArea): separa a recarga
-        # (parada na parkingArea) de outras paradas. Lido por
-        # metricas_por_grupo.py.
         "--stop-output", str(job.tripinfo_output_file.with_name(
             job.tripinfo_output_file.name.replace("simulation", "stops"))),
-        # FIX: --battery-output removido. Esse arquivo não é lido por
-        # NENHUMA parte do pipeline (verify_recharge.py usa o tripinfo,
-        # não o battery-output) -- e, no requisito real deste projeto, a
-        # recarga em si não precisa acontecer, só a parada precisa durar
-        # o tempo certo (já validado via tripinfo/stopTime). Uma única
-        # simulação de 200 veículos já gerava ~470MB nesse arquivo; no
-        # grid completo (120 combinações x 5 repetições) isso estourou o
-        # disco no meio de uma rodada real ("No space left on device").
-        # Removendo, cada simulação passa a gravar só o tripinfo (poucos
-        # KB/MB), que é tudo que o pipeline realmente usa.
     ]
 
     max_hours = max_hours if max_hours is not None else config.DEFAULT_MAX_SIMULATION_HOURS
@@ -381,9 +341,6 @@ def run_simulation(job: SimJob, graph: nx.DiGraph = None, sumo_command: str = "s
 
         _inject_electric_vehicles(job, graph)
 
-        # Simulação 100% do SUMO: o Python só avança os passos. Nenhum
-        # veículo é movido, removido ou parado depois da injeção; travamentos
-        # são resolvidos pelo teletransporte nativo (config.TIME_TO_TELEPORT_S).
         loop_start = time.monotonic()
         while traci.simulation.getMinExpectedNumber() > 0:
             if time.monotonic() - loop_start > max_seconds:
@@ -393,7 +350,7 @@ def run_simulation(job: SimJob, graph: nx.DiGraph = None, sumo_command: str = "s
                     f"rodar indefinidamente."
                 )
             traci.simulationStep()
-    except Exception as exc:  # inclui traci.exceptions.FatalTraCIError e o TimeoutError acima
+    except Exception as exc:
         _write_report(job, start_time, datetime.datetime.now(), error=str(exc))
         raise
     else:
@@ -403,4 +360,4 @@ def run_simulation(job: SimJob, graph: nx.DiGraph = None, sumo_command: str = "s
             try:
                 traci.close()
             except Exception:
-                pass  # conexão já pode ter caído por causa do próprio erro
+                pass
