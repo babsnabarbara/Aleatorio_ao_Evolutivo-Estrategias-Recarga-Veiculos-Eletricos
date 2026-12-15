@@ -16,9 +16,6 @@ ELITISM_SIZE = 8
 TOURNAMENT_SIZE = 7
 NUM_WORKERS = os.cpu_count()
 
-# Lista de seeds a rodar em sequência, cada uma com seu próprio conjunto de
-# arquivos (log, checkpoints, resultado) -- não colidem entre si nem com
-# execuções anteriores de uma seed só.
 SEEDS_PARA_TESTAR = [42, 123, 777, 2024, 555]
 
 log = logging.getLogger(__name__)
@@ -58,9 +55,6 @@ def _configure_logging_for_run(log_file):
     log.addHandler(file_handler)
 
 
-# ---------------------------------------------------------------------------
-# Construção do grafo
-# ---------------------------------------------------------------------------
 def generate_graph(netfile):
     with open(netfile) as f:
         data = f.read()
@@ -87,9 +81,6 @@ def generate_graph(netfile):
     return graph
 
 
-# ---------------------------------------------------------------------------
-# Componente fortemente conexo gigante
-# ---------------------------------------------------------------------------
 def get_giant_component(graph):
     components = list(nx.strongly_connected_components(graph))
     components.sort(key=len, reverse=True)
@@ -102,9 +93,6 @@ def get_giant_component(graph):
     return graph.subgraph(giant_nodes).copy()
 
 
-# ---------------------------------------------------------------------------
-# Fitness — Dijkstra multi-fonte no grafo (já restrito ao componente gigante)
-# ---------------------------------------------------------------------------
 def fitness_function(reversed_graph, total_nodes, stations):
     dist = nx.multi_source_dijkstra_path_length(
         reversed_graph, stations, weight="length"
@@ -351,12 +339,6 @@ def local_search(executor, stations, candidate_nodes, run_tag, checkpoint_file,
     return stations, best_fitness
 
 
-# ---------------------------------------------------------------------------
-# Main — agora recebe a seed como parâmetro. Cada chamada recalcula
-# RUN_TAG e todos os nomes de arquivo (log, checkpoints, resultado) a
-# partir dela, e reconfigura o logger para escrever no log específico
-# desta seed antes de começar.
-# ---------------------------------------------------------------------------
 def main(seed):
     run_tag = f"k{NUM_STATIONS}_seed{seed}"
     log_file = f"genetic_algorithm_{run_tag}.log"
