@@ -18,20 +18,16 @@ import io_utils
 import simulation
 from sim_job import SimJob
 
-# ---------------------------------------------------------------------------
-# EDITE AQUI
-# ---------------------------------------------------------------------------
-LANE_ID = "-241721325#1_0"   # ex: "24449420_0"
-MAX_VEHICLES_PER_CS = 20                     # propositalmente alto p/ testar overflow
+LANE_ID = "-241721325#1_0"
+MAX_VEHICLES_PER_CS = 20
 MINUTES = 60
-PERCENTAGE = 50                              # alto, p/ forçar vários carros na mesma estação
+PERCENTAGE = 50
 REPETITION = 1
-VEHICLES = 98                             # usa o arquivo de trips pequeno, se já tiver trocado
+VEHICLES = 98
 SUMO_COMMAND = "sumo-gui"
-# ---------------------------------------------------------------------------
 
 job = SimJob(
-    approach="random",  # só rótulo p/ organizar pastas -- a estratégia real nunca é chamada
+    approach="random",
     minutes=MINUTES, cs_amount=1, percentage=PERCENTAGE, repetition=REPETITION,
     vehicles=VEHICLES, max_vehicles_per_cs=MAX_VEHICLES_PER_CS, seed=0,
 )
@@ -39,7 +35,7 @@ job.ensure_dirs()
 
 lanes = {LANE_ID}
 io_utils.write_selected_lanes_file(job, lanes)
-io_utils.write_add_file(job, lanes)   # aqui que o roadsideCapacity=MAX_VEHICLES_PER_CS entra
+io_utils.write_add_file(job, lanes)
 io_utils.sample_trips(job)
 io_utils.write_cfg_file(job)
 
