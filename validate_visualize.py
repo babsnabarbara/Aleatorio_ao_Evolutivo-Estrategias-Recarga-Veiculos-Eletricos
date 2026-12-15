@@ -35,23 +35,18 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 TCC_ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(TCC_ROOT / "MD"))  # para importar config.py/io_utils.py de lá
+sys.path.insert(0, str(TCC_ROOT / "MD"))
 
-import matplotlib  # noqa: E402
+import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.collections import LineCollection  # noqa: E402
+import matplotlib.pyplot as plt
+from matplotlib.collections import LineCollection
 
-import config  # noqa: E402
+import config
 
 FOLDER_RE = re.compile(r"^(\d+)percentage(\d+)cs$")
 MINUTES_DIR_RE = re.compile(r"^(\d+)min$")
 
-# approaches cuja seleção de estação de fato respeita a malha de quadrantes
-# (greedy_voronoi usa regiões de Voronoi, não quadrante; random/genetic não
-# usam nenhuma partição espacial) -- só esses dois se beneficiam de buscar
-# um ponto DENTRO do quadrante correto pra plotar; nos outros 3, a grade
-# desenhada é só referência visual, então usar o primeiro ponto já basta.
 USES_QUADRANTS = {"pseudorandom", "greedy"}
 
 
@@ -144,7 +139,7 @@ def _point_in_correct_quadrant(lane_id: str, lanes_and_coords: dict,
         if (qx, qy) in quadrant_cells_set:
             return x, y
 
-    return points[0]  # nenhum ponto bateu -- fallback, não deveria acontecer
+    return points[0]
 
 
 def _conv_boundary() -> tuple[float, float, float, float]:
@@ -256,19 +251,9 @@ def plot_disposition(approach: str, cs_amount: int, repetition: int, lanes: set[
 
     fig, ax = plt.subplots(figsize=(8, 8))
 
-    # mapa de fundo -- todas as ruas do net.xml, cinza claro, atrás de tudo.
-    # LineCollection desenha os milhares de segmentos numa chamada só (bem
-    # mais rápido que um ax.plot() por rua, que ficaria lento demais pra
-    # gerar 125 imagens).
     road_lines = LineCollection(road_segments, colors="lightgray", linewidths=0.5, zorder=1)
     ax.add_collection(road_lines)
 
-    # divisão em quadrantes -- mesma malha que quadrants.py usa
-    # (quadrant_raiz = sqrt(cs_amount), grade uniforme sobre o convBoundary).
-    # Desenhada pra TODOS os approaches, não só random/greedy/pseudorandom
-    # que usam quadrante de verdade na escolha -- serve de referência
-    # espacial em qualquer caso, pra comparar visualmente o quão distribuída
-    # (ou concentrada) cada disposição ficou em relação a essa grade padrão.
     quadrant_raiz = int(round(cs_amount ** 0.5))
     for i in range(1, quadrant_raiz):
         x = x_min + i * (x_max - x_min) / quadrant_raiz
@@ -276,7 +261,6 @@ def plot_disposition(approach: str, cs_amount: int, repetition: int, lanes: set[
         y = y_min + i * (y_max - y_min) / quadrant_raiz
         ax.axhline(y, color="gray", linewidth=0.6, linestyle="--", zorder=2)
 
-    # estações -- por cima de tudo
     ax.scatter(xs, ys, c="red", s=40, zorder=3)
 
     ax.set_xlim(x_min, x_max)
@@ -320,7 +304,6 @@ def main() -> None:
                     sets_by_combo = find_station_sets(approach, cs_amount, repetition)
                     if not sets_by_combo:
                         continue
-                    # já validado que todas as combinações são iguais -- pega qualquer uma
                     lanes = next(iter(sets_by_combo.values()))
                     to_visualize.append((approach, cs_amount, repetition, lanes))
 
@@ -339,9 +322,6 @@ def main() -> None:
 
     print(f"\nGerando {len(to_visualize)} imagem(ns)...")
     lanes_and_coords = _lanes_and_coordinates()
-    # segmentos de todas as ruas do mapa, calculados uma vez só e
-    # reaproveitados nas 125 imagens (recalcular isso a cada imagem seria
-    # desperdício -- o mapa não muda entre disposições)
     road_segments = [points for points in lanes_and_coords.values() if len(points) >= 2]
     conv_boundary = _conv_boundary()
 
