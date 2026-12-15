@@ -26,7 +26,7 @@ def ensure_quadrants(cs_amount: int) -> None:
     if target.exists():
         return
 
-    import quadrants  # import tardio -- só quando realmente precisa gerar
+    import quadrants
     quadrants.generate_all_quadrants()
 
     if not target.exists():
