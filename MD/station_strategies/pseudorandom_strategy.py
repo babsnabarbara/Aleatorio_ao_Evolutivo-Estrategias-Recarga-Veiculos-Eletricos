@@ -63,7 +63,7 @@ from station_strategies import evolution
 
 def _quadrants_for(cs_amount: int) -> list:
     from quadrants_check import ensure_quadrants
-    ensure_quadrants(cs_amount)  # gera as malhas sob demanda se ainda não existirem
+    ensure_quadrants(cs_amount)
 
     quadrants_file = config.LANES_IN_EACH_QUADRANT_DIR / f"{cs_amount}quadrants.xml"
     root = ET.parse(quadrants_file).getroot()
