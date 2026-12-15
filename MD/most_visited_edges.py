@@ -50,7 +50,7 @@ def build(source: Path = None, target: Path = None) -> Path:
     for edge in sorted(counts, key=lambda e: (-counts[e], e)):
         ET.SubElement(root, "edge", id=edge, count=str(counts[edge]),
                       lanes=str(lanes[edge]))
-    if hasattr(ET, "indent"):  # Python 3.9+; só deixa o arquivo legível
+    if hasattr(ET, "indent"):
         ET.indent(root, space="    ")
     ET.ElementTree(root).write(target, encoding="utf-8", xml_declaration=True)
     return target
